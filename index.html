@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>دوائي – تذكير مواعيد الأدوية</title>
+<meta name="theme-color" content="#23308c">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="دوائي">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1130);--ink:light-dark(#141833,#eef0ff);--mute:light-dark(#545a88,#aab1e2);--soft:light-dark(#eef0ff,#1a2052);--line:light-dark(#d9ddf4,#2b3274);--brand:#23308c;--acc:#ff6b4a;--ok:light-dark(#0d7a49,#5fd39a);--card:light-dark(#fff,#141a44)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "IBM Plex Sans Arabic",Tahoma,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Cairo,"IBM Plex Sans Arabic",sans-serif;line-height:1.15;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:12px;border:0;padding:8px 16px;font-weight:600}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:900px;margin:0 auto;padding:0 16px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--brand);color:#fff;padding:22px 0 0}
+header h1{font-size:clamp(34px,8vw,50px);font-weight:800}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.date{opacity:.85;font-size:16px}
+.next{margin:18px 0 0;background:#fff;color:#141833;border-radius:22px 22px 0 0;padding:18px;display:flex;gap:16px;align-items:center;min-height:150px}
+.next .ph{width:110px;height:110px;flex:none;border-radius:18px;background:#eef0ff center/cover;display:grid;place-items:center}
+.next small{color:#545a88;font-size:15px}
+.next h2{font-size:clamp(26px,6vw,36px);margin:2px 0}
+.next .when{font-family:Cairo;font-size:22px;color:var(--acc);font-weight:800}
+.next .who{font-size:15px;color:#545a88}
+</style>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div><h1>دوائي</h1><div class="date" id="today"></div></div>
+      <button id="addTop" style="background:var(--acc);color:#fff;font-size:18px">+ دوا جديد</button>
+    </div>
+    <div class="next" id="next">
+      <div class="ph"><svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="22" width="48" height="20" rx="10" fill="#23308c"/><rect x="32" y="22" width="24" height="20" rx="10" fill="#ff6b4a"/><path d="M32 22v20" stroke="#fff" stroke-width="2"/></svg></div>
+      <div><small>الجرعة الجاية</small><h2 id="nextName">جاري التحميل…</h2><div class="when" id="nextWhen"></div><div class="who" id="nextWho"></div></div>
+    </div>
+  </div>
+</header>
+
+<style>
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.tabs{display:flex;gap:6px;padding:10px 0 6px}
+.tabs button{flex:1;background:var(--soft);font-size:16px;padding:8px 4px}
+.tabs button[aria-selected=true]{background:var(--brand);color:#fff}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px}
+.chips button{flex:none;min-height:38px;padding:4px 14px;border-radius:99px;background:transparent;border:2px solid var(--line);font-size:15px}
+.chips button[aria-pressed=true]{border-color:var(--acc);background:var(--acc);color:#fff}
+</style>
+<div class="bar">
+  <div class="wrap">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="today" aria-selected="true">النهارده</button>
+      <button role="tab" data-tab="meds" aria-selected="false">أدويتي</button>
+      <button role="tab" data-tab="family" aria-selected="false">الأسرة</button>
+      <button role="tab" data-tab="more" aria-selected="false">التنبيه</button>
+    </div>
+    <div class="chips" id="people"></div>
+  </div>
+</div>
+
+<style>
+main{padding:16px 0 90px}
+.slot{margin:0 0 22px}
+.slot h3{font-size:22px;display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.slot h3 span{font-size:14px;font-family:inherit;font-weight:500;color:var(--mute)}
+.dose{display:flex;gap:14px;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:18px;padding:12px;margin-bottom:10px}
+.dose.taken{border-color:var(--ok);opacity:.75}
+.dose.late{border-color:var(--acc)}
+.pic{width:72px;height:72px;flex:none;border-radius:14px;background:var(--soft) center/cover;display:grid;place-items:center;font-family:Cairo;font-weight:800;font-size:26px;color:var(--brand)}
+.dose .tx{flex:1}
+.dose b{font-size:19px;display:block}
+.meta{color:var(--mute);font-size:15px}
+.tag{display:inline-block;font-size:13px;padding:1px 9px;border-radius:99px;color:#fff;margin-inline-end:6px}
+.warn{color:var(--acc);font-weight:600;font-size:14px}
+.take{background:var(--brand);color:#fff;min-width:92px}
+.dose.taken .take{background:var(--ok)}
+.empty{text-align:center;padding:40px 16px;color:var(--mute)}
+.empty h2{color:var(--ink);font-size:28px;margin-bottom:8px}
+.status{font-size:14px;color:var(--mute);text-align:center;padding:6px}
+.box{background:var(--soft);border-radius:18px;padding:18px;margin-bottom:16px}
+.box h2{font-size:24px;margin-bottom:6px}
+.box ol{padding-inline-start:20px;margin:8px 0}
+.btn2{background:var(--brand);color:#fff}
+.btn3{background:transparent;border:2px solid var(--line)}
+</style>
+<main class="wrap">
+  <div class="status" id="status"></div>
+  <section id="v-today"></section>
+  <section id="v-meds" class="hide"></section>
+  <section id="v-family" class="hide"></section>
+  <section id="v-more" class="hide">
+    <div class="box">
+      <h2>التنبيه وقت الجرعة</h2>
+      <p>طول ما التطبيق مفتوح أو شغال في الخلفية، هتطلع لك رسالة كبيرة وصوت تنبيه وإشعار أول ما ييجي ميعاد أي دوا، وفيها زرار "أخدته" و"فكّرني بعد 10 دقايق".</p>
+      <button class="btn2" id="testAlarm">تفعيل الإشعارات وتجربة الصوت</button>
+    </div>
+    <div class="box">
+      <h2>تنبيهات حتى والموبايل مقفول</h2>
+      <p>علشان المنبه يرن حتى لو الصفحة مقفولة، صدّر المواعيد لتقويم الموبايل. كل دوا هيتسجل كميعاد يومي متكرر وبتنبيه في نفس الوقت.</p>
+      <ol>
+        <li>اضغط الزرار اللي تحت وحمّل الملف.</li>
+        <li>افتح الملف من الموبايل واختار "إضافة للتقويم" (Calendar).</li>
+        <li>لو غيّرت مواعيد أو أضفت دوا، صدّر الملف تاني وامسح القديم من التقويم.</li>
+      </ol>
+      <button class="btn2" id="ics">تصدير المواعيد للتقويم</button>
+      <p class="meta" id="icsMsg"></p>
+    </div>
+    <div class="box">
+      <h2>نسخة احتياطية</h2>
+      <p>بياناتك محفوظة على الموبايل ده بس. خد نسخة احتياطية كل فترة، أو استخدمها علشان تنقل البيانات لموبايل جديد.</p>
+      <div class="acts" style="margin-top:8px"><button class="btn2" id="bkOut">حفظ نسخة احتياطية</button><label class="btn3" style="margin:0;display:inline-flex;align-items:center;padding:8px 16px;border-radius:12px;cursor:pointer;font-weight:600">استرجاع نسخة<input type="file" id="bkIn" accept=".json,application/json" class="hide"></label></div>
+      <p class="meta" id="bkMsg"></p>
+    </div>
+    <div class="box">
+      <h2>تنبيه مهم</h2>
+      <p>التطبيق ده للتذكير بس. سجّل الأدوية والجرعات زي ما الدكتور كاتبها بالظبط، وأي تغيير في الجرعة يكون بعد الرجوع للدكتور أو الصيدلي.</p>
+    </div>
+  </section>
+</main>
+
+<style>
+.modal{position:fixed;inset:0;z-index:20;background:rgba(10,12,40,.6);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:640px;max-height:94vh;overflow:auto;border-radius:24px 24px 0 0;padding:20px 18px 28px}
+.sheet h2{font-size:28px;margin-bottom:12px}
+label{display:block;font-weight:600;margin:14px 0 6px}
+input,select,textarea{width:100%;min-height:48px;border:2px solid var(--line);border-radius:12px;background:var(--card);padding:8px 12px;font-size:17px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.times{display:flex;flex-wrap:wrap;gap:8px}
+.times div{display:flex;gap:4px;align-items:center}
+.times input{width:140px}
+.times button{min-width:44px;padding:0;background:var(--soft)}
+.pre{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.pre button,.days button{background:var(--soft);font-size:15px;min-height:40px}
+.days{display:flex;gap:6px;flex-wrap:wrap}
+.days button[aria-pressed=true]{background:var(--brand);color:#fff}
+.photoRow{display:flex;gap:12px;align-items:center}
+.more{margin-top:16px;border-top:1px solid var(--line);padding-top:8px}
+.more summary{min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--brand);cursor:pointer}
+:root[data-theme=dark] .more summary{color:#aab4ff}
+.pcard{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:14px;margin-bottom:10px;display:flex;gap:12px;align-items:center}
+.av{width:54px;height:54px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-family:Cairo;font-weight:800;font-size:24px}
+.acts{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}
+.acts .save{flex:1;background:var(--acc);color:#fff;font-size:19px}
+.del{background:transparent;color:var(--acc);border:2px solid var(--acc)}
+.alarm .sheet{border-radius:24px;margin:16px;text-align:center;border:4px solid var(--acc)}
+.alarm h2{color:var(--acc);font-size:34px}
+.alarm .dose{text-align:start}
+.alarm .pic{width:90px;height:90px}
+@keyframes ring{0%,100%{transform:rotate(0)}25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
+.alarm svg{animation:ring .5s infinite}
+</style>
+<div class="modal hide" id="form" role="dialog" aria-modal="true" aria-labelledby="fTitle">
+  <form class="sheet" id="medForm">
+    <h2 id="fTitle">دوا جديد</h2>
+    <label for="fName">اسم الدوا</label>
+    <input id="fName" required placeholder="مثلاً: كونكور 5 مجم">
+    <div class="row">
+      <div><label for="fDose">الجرعة</label><input id="fDose" placeholder="قرص واحد"></div>
+      <div><label for="fPerson">لمين؟</label><input id="fPerson" list="plist" placeholder="أنا"><datalist id="plist"></datalist></div>
+    </div>
+    <label>المواعيد</label>
+    <div class="times" id="fTimes"></div>
+    <div class="pre">
+      <button type="button" data-pre="09:00">مرة في اليوم</button>
+      <button type="button" data-pre="09:00,21:00">مرتين</button>
+      <button type="button" data-pre="08:00,14:00,22:00">3 مرات</button>
+      <button type="button" id="addTime">+ ميعاد</button>
+    </div>
+    <div class="row">
+      <div><label for="fMeal">مع الأكل</label>
+        <select id="fMeal"><option value="after">بعد الأكل</option><option value="before">قبل الأكل</option><option value="with">مع الأكل</option><option value="any">مش مهم</option></select></div>
+      <div><label for="fForm">نوعه</label>
+        <select id="fForm"><option>أقراص</option><option>كبسول</option><option>شراب</option><option>حقن</option><option>نقط</option><option>بخاخ</option><option>كريم / مرهم</option><option>فوار</option></select></div>
+    </div>
+    <label>صورة العلبة أو القرص</label>
+    <div class="photoRow">
+      <div class="pic" id="fPic">+</div>
+      <input id="fPhoto" type="file" accept="image/*" style="flex:1">
+    </div>
+    <details class="more">
+    <summary>تفاصيل إضافية (اختياري)</summary>
+    <label>أيام الأسبوع</label>
+    <div class="days" id="fDays"></div>
+    <div class="row">
+      <div><label for="fStart">من يوم</label><input id="fStart" type="date"></div>
+      <div><label for="fEnd">لحد يوم</label><input id="fEnd" type="date"></div>
+    </div>
+    <div class="row">
+      <div><label for="fStock">الكمية اللي عندك</label><input id="fStock" type="number" min="0" inputmode="numeric" placeholder="مثلاً 30"></div>
+      <div><label for="fPer">كام في الجرعة</label><input id="fPer" type="number" min="0" step="0.5" inputmode="decimal" value="1"></div>
+    </div>
+    <label for="fNotes">ملاحظات</label>
+    <textarea id="fNotes" rows="2" placeholder="مثلاً: على الريق، أو بعيد عن الشاي بساعة"></textarea>
+    </details>
+    <p class="meta" id="fMsg"></p>
+    <div class="acts">
+      <button class="save" type="submit" id="fSave">حفظ</button>
+      <button class="btn3" type="button" id="fCancel">إلغاء</button>
+      <button class="del hide" type="button" id="fDel">مسح الدوا</button>
+    </div>
+  </form>
+</div>
+
+<div class="modal hide" id="pform" role="dialog" aria-modal="true" aria-labelledby="pTitle">
+  <form class="sheet" id="perForm">
+    <h2 id="pTitle">فرد من الأسرة</h2>
+    <label for="pName">الاسم</label>
+    <input id="pName" required placeholder="مثلاً: الحاج يوسف">
+    <label for="pAge">السن</label>
+    <input id="pAge" type="number" min="0" max="120" inputmode="numeric">
+    <div class="row">
+      <div><label for="pDoc">الدكتور المتابع</label><input id="pDoc" placeholder="د. ..."></div>
+      <div><label for="pTel">تليفون الدكتور / العيادة</label><input id="pTel" type="tel" inputmode="tel"></div>
+    </div>
+    <label for="pNotes">ملاحظات</label>
+    <textarea id="pNotes" rows="2" placeholder="مثلاً: ميعاد المتابعة الجاية"></textarea>
+    <p class="meta" id="pMsg"></p>
+    <div class="acts">
+      <button class="save" type="submit" id="pSave">حفظ</button>
+      <button class="btn3" type="button" id="pCancel">إلغاء</button>
+      <button class="del hide" type="button" id="pDel">مسح</button>
+    </div>
+  </form>
+</div>
+
+<div class="modal alarm hide" id="alarm" role="alertdialog" aria-modal="true" aria-labelledby="aTitle">
+  <div class="sheet">
+    <svg width="70" height="70" viewBox="0 0 24 24" aria-hidden="true"><path fill="#ff6b4a" d="M12 22a2.5 2.5 0 0 0 2.4-2h-4.8a2.5 2.5 0 0 0 2.4 2Zm7-5V11a7 7 0 0 0-5.5-6.8V3.5a1.5 1.5 0 0 0-3 0v.7A7 7 0 0 0 5 11v6l-2 2v1h18v-1Z"/></svg>
+    <h2 id="aTitle">ميعاد الدوا</h2>
+    <div id="aList"></div>
+    <div class="acts">
+      <button class="save" id="aAll">أخدتهم كلهم</button>
+      <button class="btn3" id="aSnooze">فكّرني بعد 10 دقايق</button>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const dstr=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>dstr(new Date());
+const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
+const tmin=t=>{const[h,m]=t.split(':').map(Number);return h*60+m};
+const f12=t=>{let[h,m]=t.split(':').map(Number);const p=h<12?'ص':'م';h=h%12||12;return h+':'+pad(m)+' '+p};
+const MEAL={after:'بعد الأكل',before:'قبل الأكل',with:'مع الأكل',any:''};
+const DAYS=['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'];
+const COLORS=['#23308c','#c2410c','#0e7490','#7c3aed','#be185d','#4d7c0f'];
+const pcolor=n=>{let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))>>>0;return COLORS[h%COLORS.length]};
+const LS='dawai.v1';
+
+const S={meds:[],profiles:[],editP:null,log:{},logDate:today(),person:'all',tab:'today',db:null,uid:null,assets:null,dl:null,mode:'',snoozed:{},alerted:{},editing:null,photo:null,days:[0,1,2,3,4,5,6],times:[]};
+
+$('today').textContent=new Intl.DateTimeFormat('ar-EG',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date());
+
+/* ---------- storage ---------- */
+function lsLoad(){try{const d=JSON.parse(localStorage.getItem(LS)||'{}');S.meds=d.meds||[];S.profiles=d.profiles||[];S.log=d.log||{}}catch(e){}}
+function lsSave(){try{localStorage.setItem(LS,JSON.stringify({meds:S.meds,profiles:S.profiles,log:S.log}))}catch(e){}}
+const base=()=>'data/users/'+S.uid+'/lists/';
+let logUnsub=null;
+function subLog(){
+  if(!S.db)return;
+  try{logUnsub&&logUnsub()}catch(e){}
+  S.logDate=today();
+  logUnsub=S.db.doc(base()+'log/'+S.logDate).onSnapshot(s=>{S.log[S.logDate]=s.exists?{...(s.data().taken||{})}:{};render()},err);
+}
+function err(e){console.warn(e);$('status').textContent='حصلت مشكلة في الاتصال، بياناتك هتتحفظ أول ما النت يرجع.'}
+function useLocal(){if(S.mode)return;S.mode='local';lsLoad();$('status').textContent='';render()}
+function boot(){useLocal()}
+async function saveProfile(p,oldName){
+  const i=S.profiles.findIndex(x=>x.id===p.id);if(i<0)S.profiles.push(p);else S.profiles[i]=p;
+  const moved=oldName&&oldName!==p.name?S.meds.filter(m=>(m.person||'أنا')===oldName):[];
+  moved.forEach(m=>m.person=p.name);
+  if(S.person===oldName)S.person=p.name;
+  render();
+  if(S.mode==='db'){const{id,...data}=p;await S.db.doc(base()+'people/'+id).set(data);for(const m of moved){const{id,...d}=m;await S.db.doc(base()+'meds/'+id).set(d)}}
+  else lsSave();
+}
+async function delProfile(id){
+  S.profiles=S.profiles.filter(p=>p.id!==id);render();
+  if(S.mode==='db')await S.db.doc(base()+'people/'+id).delete();else lsSave();
+}
+async function saveMed(m){
+  const i=S.meds.findIndex(x=>x.id===m.id);if(i<0)S.meds.push(m);else S.meds[i]=m;render();
+  if(S.mode==='db'){const{id,...data}=m;await S.db.doc(base()+'meds/'+id).set(data)}else lsSave();
+}
+async function delMed(id){
+  S.meds=S.meds.filter(m=>m.id!==id);render();
+  if(S.mode==='db')await S.db.doc(base()+'meds/'+id).delete();else lsSave();
+}
+async function setTaken(med,time,on){
+  const day=S.logDate,L=S.log[day]=S.log[day]||{},k=med.id+'|'+time;
+  if(on)L[k]=new Date().toISOString();else delete L[k];
+  if(med.stock!==''&&med.stock!=null){const per=Number(med.per)||0;med.stock=Math.max(0,Number(med.stock)+(on?-per:per))}
+  render();
+  try{
+    if(S.mode==='db'){await S.db.doc(base()+'log/'+day).set({date:day,taken:{...L}});const{id,...data}=med;await S.db.doc(base()+'meds/'+id).set(data)}
+    else lsSave();
+  }catch(e){err(e)}
+}
+
+/* ---------- schedule ---------- */
+function activeOn(m,date){
+  const d=dstr(date);
+  if(m.start&&d<m.start)return false;
+  if(m.end&&d>m.end)return false;
+  return (m.days||[0,1,2,3,4,5,6]).includes(date.getDay());
+}
+function todayDoses(){
+  const now=new Date(),L=S.log[S.logDate]||{},nm=nowMin(),out=[];
+  for(const m of S.meds){
+    if(S.person!=='all'&&(m.person||'أنا')!==S.person)continue;
+    if(!activeOn(m,now))continue;
+    for(const t of m.times||[]){
+      const taken=!!L[m.id+'|'+t],diff=nm-tmin(t);
+      out.push({m,t,taken,late:!taken&&diff>60,due:!taken&&diff>=0});
+    }
+  }
+  return out.sort((a,b)=>tmin(a.t)-tmin(b.t));
+}
+function daysLeft(m){
+  if(m.stock===''||m.stock==null)return null;
+  const per=(Number(m.per)||0)*((m.times||[]).length||1);
+  return per?Math.floor(Number(m.stock)/per):null;
+}
+const photoUrl=m=>m.photoId?'/_blob/'+m.photoId:(m.photoData||'');
+function pic(m){const u=photoUrl(m);return u?`<div class="pic" style="background-image:url('${esc(u)}')"></div>`:`<div class="pic">${esc((m.name||'?').trim().charAt(0))}</div>`}
+
+/* ---------- render ---------- */
+function render(){
+  if(S.logDate!==today())subLog();
+  const people=[...new Set([...S.profiles.map(p=>p.name),...S.meds.map(m=>m.person||'أنا')])];
+  $('people').innerHTML=people.length>1?['all',...people].map(p=>`<button aria-pressed="${S.person===p}" data-p="${esc(p)}">${p==='all'?'الكل':esc(p)}</button>`).join(''):'';
+  $('plist').innerHTML=people.map(p=>`<option value="${esc(p)}">`).join('');
+  document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===S.tab));
+  $('v-family').innerHTML=people.map(n=>{
+    const p=S.profiles.find(x=>x.name===n)||{name:n},cnt=S.meds.filter(m=>(m.person||'أنا')===n).length;
+    return `<div class="pcard" data-prof="${esc(n)}" role="button" tabindex="0"><div class="av" style="background:${pcolor(n)}">${esc(n.trim().charAt(0))}</div><div class="tx" style="flex:1"><b style="font-size:19px">${esc(n)}</b>${p.age?` <span class="meta">· ${esc(p.age)} سنة</span>`:''}<div class="meta">${p.doctor?'الدكتور: '+esc(p.doctor):'لسه مفيش دكتور متسجل'}${p.tel?' · '+esc(p.tel):''}</div>${p.notes?`<div class="meta">${esc(p.notes)}</div>`:''}<div class="meta">${cnt} ${cnt===1?'دوا':'أدوية'}</div></div><span class="meta">تعديل</span></div>`}).join('')+`<button class="btn2" data-addp style="width:100%;margin-top:8px">+ أضف فرد</button>`;
+  ['today','meds','family','more'].forEach(t=>$('v-'+t).classList.toggle('hide',S.tab!==t));
+  const ds=todayDoses();
+  // next dose
+  const nx=ds.find(d=>!d.taken);
+  const nb=$('next');
+  if(!S.meds.length){$('nextName').textContent=S.mode?'لسه مفيش أدوية':'جاري التحميل…';$('nextWhen').textContent='';$('nextWho').textContent=S.mode?'اضغط "دوا جديد" وابدأ':'';nb.querySelector('.ph').style.backgroundImage=''}
+  else if(!nx){$('nextName').textContent='خلصت أدوية النهارده';$('nextWhen').textContent='ربنا يديك الصحة';$('nextWho').textContent='';nb.querySelector('.ph').style.backgroundImage=''}
+  else{$('nextName').textContent=nx.m.name;$('nextWhen').textContent=(nx.late?'متأخر – ':nx.due?'دلوقتي – ':'')+f12(nx.t);$('nextWho').textContent=[nx.m.person||'أنا',nx.m.dose,MEAL[nx.m.meal]].filter(Boolean).join(' · ');const u=photoUrl(nx.m);nb.querySelector('.ph').style.backgroundImage=u?`url("${u.replace(/"/g,'')}")`:''}
+  // today
+  if(!S.meds.length){$('v-today').innerHTML=S.mode?`<div class="empty"><h2>ابدأ بأول دوا</h2><p>سجّل اسم الدوا ومواعيده وصوّر العلبة، وهنفكّرك بيه في ميعاده.</p><button class="btn2" data-add>+ أضف دوا</button></div>`:'';}
+  else if(!ds.length){$('v-today').innerHTML=`<div class="empty"><h2>مفيش أدوية النهارده</h2><p>${S.person==='all'?'':'لـ '+esc(S.person)}</p></div>`}
+  else{
+    const groups={};ds.forEach(d=>(groups[d.t]=groups[d.t]||[]).push(d));
+    $('v-today').innerHTML=Object.keys(groups).map(t=>{
+      const g=groups[t],done=g.every(d=>d.taken);
+      return `<div class="slot"><h3>${f12(t)} <span>${done?'تمام ✓':g.some(d=>d.late)?'متأخر':''}</span></h3>${g.map(doseRow).join('')}</div>`}).join('');
+  }
+  // meds list
+  $('v-meds').innerHTML=(S.meds.length?S.meds.filter(m=>S.person==='all'||(m.person||'أنا')===S.person).map(m=>{
+    const dl=daysLeft(m);
+    return `<div class="dose" data-edit="${esc(m.id)}" role="button" tabindex="0">${pic(m)}<div class="tx"><span class="tag" style="background:${pcolor(m.person||'أنا')}">${esc(m.person||'أنا')}</span><b>${esc(m.name)}</b><div class="meta">${esc([m.dose,m.form,MEAL[m.meal]].filter(Boolean).join(' · '))}</div><div class="meta">${(m.times||[]).map(f12).join(' – ')}${(m.days||[]).length<7?' · '+(m.days||[]).map(d=>DAYS[d]).join('، '):''}</div>${m.end?`<div class="meta">لحد ${esc(m.end)}</div>`:''}${dl!=null?`<div class="${dl<=5?'warn':'meta'}">${dl<=5?'قرّب يخلص – ':''}يكفي ${dl} يوم (${esc(m.stock)} متبقي)</div>`:''}</div><span class="meta">تعديل</span></div>`}).join(''):'')+`<button class="btn2" data-add style="width:100%;margin-top:8px">+ أضف دوا</button>`;
+}
+function doseRow(d){
+  const m=d.m,dl=daysLeft(m);
+  return `<div class="dose ${d.taken?'taken':d.late?'late':''}">${pic(m)}<div class="tx"><span class="tag" style="background:${pcolor(m.person||'أنا')}">${esc(m.person||'أنا')}</span><b>${esc(m.name)}</b><div class="meta">${esc([m.dose,MEAL[m.meal],m.notes].filter(Boolean).join(' · '))}</div>${dl!=null&&dl<=5?`<div class="warn">قرّب يخلص – يكفي ${dl} يوم</div>`:''}</div><button class="take" data-take="${esc(m.id)}" data-t="${d.t}">${d.taken?'أخدته ✓':'أخدته'}</button></div>`;
+}
+
+/* ---------- form ---------- */
+function drawTimes(){$('fTimes').innerHTML=S.times.map((t,i)=>`<div><input type="time" value="${t}" data-ti="${i}" aria-label="ميعاد ${i+1}"><button type="button" data-rm="${i}" aria-label="شيل">×</button></div>`).join('')}
+function drawDays(){$('fDays').innerHTML=DAYS.map((d,i)=>`<button type="button" data-day="${i}" aria-pressed="${S.days.includes(i)}">${d}</button>`).join('')}
+function openForm(m){
+  S.editing=m||null;S.photo=null;
+  $('fTitle').textContent=m?'تعديل الدوا':'دوا جديد';
+  $('fName').value=m?.name||'';$('fDose').value=m?.dose||'';$('fPerson').value=m?.person||(S.person!=='all'?S.person:'');
+  $('fMeal').value=m?.meal||'after';$('fForm').value=m?.form||'أقراص';
+  $('fStart').value=m?.start||today();$('fEnd').value=m?.end||'';
+  $('fStock').value=m?.stock??'';$('fPer').value=m?.per??1;$('fNotes').value=m?.notes||'';$('fPhoto').value='';
+  const u=m?photoUrl(m):'';$('fPic').style.backgroundImage=u?`url("${u.replace(/"/g,'')}")`:'';$('fPic').textContent=u?'':'+';
+  S.times=[...(m?.times||['09:00'])];S.days=[...(m?.days||[0,1,2,3,4,5,6])];
+  drawTimes();drawDays();$('fMsg').textContent='';
+  $('fDel').classList.toggle('hide',!m);$('fDel').textContent='مسح الدوا';
+  $('form').classList.remove('hide');setTimeout(()=>$('fName').focus(),50);
+}
+const closeForm=()=>$('form').classList.add('hide');
+function shrink(file,max){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const s=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(b=>b?res({blob:b,url:c.toDataURL('image/jpeg',.7)}):rej(),'image/jpeg',.8);URL.revokeObjectURL(img.src)};img.onerror=rej;img.src=URL.createObjectURL(file)})}
+
+$('fPhoto').addEventListener('change',async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{S.photo=await shrink(f,700);$('fPic').style.backgroundImage=`url("${S.photo.url}")`;$('fPic').textContent=''}catch(x){$('fMsg').textContent='مش قادر أقرا الصورة دي، جرّب صورة تانية.'}
+});
+$('medForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const times=[...new Set(S.times.filter(Boolean))].sort();
+  if(!$('fName').value.trim()){$('fMsg').textContent='اكتب اسم الدوا.';return}
+  if(!times.length){$('fMsg').textContent='حط ميعاد واحد على الأقل.';return}
+  if(!S.days.length){$('fMsg').textContent='اختار يوم واحد على الأقل.';return}
+  const m={...(S.editing||{}),id:S.editing?.id||('m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),
+    name:$('fName').value.trim(),dose:$('fDose').value.trim(),person:$('fPerson').value.trim()||'أنا',meal:$('fMeal').value,form:$('fForm').value,
+    times,days:[...S.days].sort(),start:$('fStart').value||today(),end:$('fEnd').value,stock:$('fStock').value===''?'':Number($('fStock').value),per:Number($('fPer').value)||0,notes:$('fNotes').value.trim()};
+  $('fSave').disabled=true;$('fSave').textContent='جاري الحفظ…';
+  try{
+    if(S.photo){
+      if(S.mode==='db'&&S.assets){const a=await S.assets.upload(S.photo.blob);m.photoId=a.id;delete m.photoData}
+      else{const small=await shrinkUrl(S.photo.url);m.photoData=small;delete m.photoId}
+    }
+    await saveMed(m);closeForm();
+  }catch(x){console.warn(x);$('fMsg').textContent='الحفظ ما نجحش، جرّب تاني.'}
+  $('fSave').disabled=false;$('fSave').textContent='حفظ';
+});
+function shrinkUrl(u){return new Promise(r=>{const i=new Image();i.onload=()=>{const s=Math.min(1,320/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.7))};i.src=u})}
+$('fCancel').onclick=closeForm;
+$('form').addEventListener('click',e=>{if(e.target.id==='form')closeForm()});
+$('fDel').onclick=async()=>{
+  if($('fDel').textContent!=='متأكد؟ اضغط تاني'){$('fDel').textContent='متأكد؟ اضغط تاني';return}
+  try{await delMed(S.editing.id);closeForm()}catch(e){$('fMsg').textContent='المسح ما نجحش.'}
+};
+$('fTimes').addEventListener('input',e=>{const i=e.target.dataset.ti;if(i!=null)S.times[i]=e.target.value});
+$('fTimes').addEventListener('click',e=>{const i=e.target.dataset.rm;if(i!=null){S.times.splice(i,1);drawTimes()}});
+$('addTime').onclick=()=>{S.times.push('12:00');drawTimes()};
+document.querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>{S.times=b.dataset.pre.split(',');drawTimes()});
+$('fDays').addEventListener('click',e=>{const d=e.target.dataset.day;if(d==null)return;const n=+d;S.days=S.days.includes(n)?S.days.filter(x=>x!==n):[...S.days,n];drawDays()});
+
+/* ---------- family profiles ---------- */
+function openP(name){
+  const p=name!=null?(S.profiles.find(x=>x.name===name)||{name}):null;
+  S.editP=p;
+  $('pName').value=p?.name||'';$('pAge').value=p?.age||'';$('pDoc').value=p?.doctor||'';$('pTel').value=p?.tel||'';$('pNotes').value=p?.notes||'';
+  $('pMsg').textContent='';$('pDel').classList.toggle('hide',!p?.id);$('pDel').textContent='مسح';
+  $('pform').classList.remove('hide');setTimeout(()=>$('pName').focus(),50);
+}
+const closeP=()=>$('pform').classList.add('hide');
+$('perForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const name=$('pName').value.trim();if(!name){$('pMsg').textContent='اكتب الاسم.';return}
+  const old=S.editP?.name;
+  if(name!==old&&S.profiles.some(x=>x.name===name)){$('pMsg').textContent='الاسم ده موجود قبل كده.';return}
+  const p={...(S.editP||{}),id:S.editP?.id||('p'+Date.now().toString(36)),name,age:$('pAge').value,doctor:$('pDoc').value.trim(),tel:$('pTel').value.trim(),notes:$('pNotes').value.trim()};
+  try{await saveProfile(p,old);closeP()}catch(x){$('pMsg').textContent='الحفظ ما نجحش، جرّب تاني.'}
+});
+$('pCancel').onclick=closeP;
+$('pform').addEventListener('click',e=>{if(e.target.id==='pform')closeP()});
+$('pDel').onclick=async()=>{
+  if($('pDel').textContent!=='متأكد؟ اضغط تاني'){$('pDel').textContent='متأكد؟ اضغط تاني';return}
+  try{await delProfile(S.editP.id);closeP()}catch(e){$('pMsg').textContent='المسح ما نجحش.'}
+};
+
+/* ---------- page events ---------- */
+$('addTop').onclick=()=>openForm();
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-tab],[data-p],[data-add],[data-take],[data-edit],[data-prof],[data-addp]');if(!t)return;
+  if(t.hasAttribute('data-addp'))openP();
+  else if(t.dataset.prof!=null)openP(t.dataset.prof);
+  else if(t.dataset.tab){S.tab=t.dataset.tab;render();snap()}
+  else if(t.dataset.p!=null){S.person=t.dataset.p;render();snap()}
+  else if(t.hasAttribute('data-add'))openForm();
+  else if(t.dataset.take){const m=S.meds.find(x=>x.id===t.dataset.take);if(m){const on=!(S.log[S.logDate]||{})[m.id+'|'+t.dataset.t];setTaken(m,t.dataset.t,on)}}
+  else if(t.dataset.edit){openForm(S.meds.find(x=>x.id===t.dataset.edit))}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.dataset?.edit||e.target.dataset?.prof!=null))e.target.click();if(e.key==='Escape'){closeForm();closeP()}});
+
+/* ---------- alarm ---------- */
+let ac=null;
+addEventListener('pointerdown',()=>{try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}},true);
+function beep(){
+  try{if(!ac)return;const t0=ac.currentTime;for(let i=0;i<6;i++){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=i%2?880:660;o.connect(g);g.connect(ac.destination);const s=t0+i*.35;g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(.4,s+.03);g.gain.exponentialRampToValueAtTime(.0001,s+.3);o.start(s);o.stop(s+.32)}}catch(e){}
+}
+let ringing=[];
+function check(){
+  if(S.logDate!==today())render();
+  const nm=nowMin(),now=Date.now();
+  const due=todayDoses().filter(d=>!d.taken&&nm>=tmin(d.t)&&nm-tmin(d.t)<180).filter(d=>{const k=d.m.id+'|'+d.t;return !(S.snoozed[k]>now)&&!S.alerted[k+S.logDate]});
+  if(!due.length)return;
+  ringing=due;due.forEach(d=>S.alerted[d.m.id+'|'+d.t+S.logDate]=1);
+  $('aList').innerHTML=due.map(doseRow).join('');
+  $('alarm').classList.remove('hide');beep();
+  notify('ميعاد الدوا',due.map(d=>d.m.name).join('، '));
+  render();
+}
+$('aList').addEventListener('click',()=>setTimeout(()=>{const L=S.log[S.logDate]||{};if(ringing.every(d=>L[d.m.id+'|'+d.t]))$('alarm').classList.add('hide')},50));
+$('aAll').onclick=()=>{const L=S.log[S.logDate]||{};ringing.forEach(d=>{if(!L[d.m.id+'|'+d.t])setTaken(d.m,d.t,true)});$('alarm').classList.add('hide')};
+$('aSnooze').onclick=()=>{const t=Date.now()+600000;ringing.forEach(d=>{const k=d.m.id+'|'+d.t;S.snoozed[k]=t;delete S.alerted[k+S.logDate]});$('alarm').classList.add('hide')};
+$('testAlarm').onclick=async()=>{beep();try{if(window.Notification&&Notification.permission==='default')await Notification.requestPermission()}catch(e){}notify('دوائي','التنبيهات شغالة تمام')};
+async function notify(t,b){try{if(!window.Notification||Notification.permission!=='granted')return;const r=await navigator.serviceWorker?.getRegistration();const o={body:b,icon:'icon-192.png',badge:'icon-192.png',vibrate:[300,150,300,150,300],tag:'dawai',renotify:true,requireInteraction:true};if(r)r.showNotification(t,o);else new Notification(t,o)}catch(e){}}
+function dl(name,data,type){const u=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
+$('bkOut').onclick=()=>{dl('dawai-backup-'+today()+'.json',JSON.stringify({app:'dawai',v:1,meds:S.meds,profiles:S.profiles,log:S.log}),'application/json');$('bkMsg').textContent='اتحفظت نسخة في التنزيلات.'};
+$('bkIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(d.app!=='dawai')throw 0;S.meds=d.meds||[];S.profiles=d.profiles||[];S.log=d.log||{};lsSave();render();$('bkMsg').textContent='تم استرجاع البيانات.'}catch(x){$('bkMsg').textContent='الملف ده مش نسخة احتياطية من دوائي.'}e.target.value=''};
+setInterval(check,20000);setTimeout(check,3000);
+setInterval(render,60000);
+
+/* ---------- calendar export ---------- */
+const icsEsc=s=>String(s||'').replace(/\\/g,'\\\\').replace(/[,;]/g,c=>'\\'+c).replace(/\n/g,'\\n');
+const BYDAY=['SU','MO','TU','WE','TH','FR','SA'];
+$('ics').onclick=async()=>{
+  const msg=$('icsMsg');
+  if(!S.meds.length){msg.textContent='ضيف أدوية الأول.';return}
+  const st=new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//dawai//ar','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:مواعيد الأدوية'];
+  for(const m of S.meds)for(const t of m.times||[]){
+    const d=(m.start||today()).replace(/-/g,''),days=m.days||[0,1,2,3,4,5,6];
+    let r=days.length<7?'RRULE:FREQ=WEEKLY;BYDAY='+days.map(x=>BYDAY[x]).join(','):'RRULE:FREQ=DAILY';
+    if(m.end)r+=';UNTIL='+m.end.replace(/-/g,'')+'T235959';
+    L.push('BEGIN:VEVENT','UID:'+m.id+'-'+t.replace(':','')+'@dawai','DTSTAMP:'+st,'DTSTART:'+d+'T'+t.replace(':','')+'00','DURATION:PT15M',
+      'SUMMARY:'+icsEsc('دوا: '+m.name+' ('+(m.person||'أنا')+')'),'DESCRIPTION:'+icsEsc([m.dose,MEAL[m.meal],m.notes].filter(Boolean).join(' - ')),r,
+      'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc('ميعاد '+m.name),'TRIGGER:PT0M','END:VALARM','END:VEVENT');
+  }
+  L.push('END:VCALENDAR');
+  const data=L.join('\r\n');
+  try{dl('mawaeed-eladwia.ics',data,'text/calendar');msg.textContent='تمام، افتح الملف من التنزيلات واختار إضافة للتقويم.'}
+  catch(e){msg.textContent='التحميل ما نجحش.'}
+};
+
+function snap(){}
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+render();boot();
+}
+</script>
+</body>
+</html>
