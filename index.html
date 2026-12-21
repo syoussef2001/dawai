@@ -332,7 +332,7 @@ function todayDoses(){
     if(!activeOn(m,now))continue;
     for(const t of m.times||[]){
       const taken=!!L[m.id+'|'+t],diff=nm-tmin(t);
-      out.push({m,t,taken,late:!taken&&diff>60,due:!taken&&diff>=0});
+      out.push({m,t,taken,at:L[m.id+'|'+t],late:!taken&&diff>60,due:!taken&&diff>=0});
     }
   }
   return out.sort((a,b)=>tmin(a.t)-tmin(b.t));
@@ -377,9 +377,15 @@ function render(){
     const dl=daysLeft(m);
     return `<div class="dose" data-edit="${esc(m.id)}" role="button" tabindex="0">${pic(m)}<div class="tx"><span class="tag" style="background:${pcolor(m.person||'أنا')}">${esc(m.person||'أنا')}</span><b>${esc(m.name)}</b><div class="meta">${esc([m.dose,m.form,MEAL[m.meal]].filter(Boolean).join(' · '))}</div><div class="meta">${(m.times||[]).map(f12).join(' – ')}${(m.days||[]).length<7?' · '+(m.days||[]).map(d=>DAYS[d]).join('، '):''}</div>${m.end?`<div class="meta">لحد ${esc(m.end)}</div>`:''}${dl!=null?`<div class="${dl<=5?'warn':'meta'}">${dl<=5?'قرّب يخلص – ':''}يكفي ${dl} يوم (${esc(m.stock)} متبقي)</div>`:''}</div><span class="meta">تعديل</span></div>`}).join(''):'')+`<button class="btn2" data-add style="width:100%;margin-top:8px">+ أضف دوا</button>`;
 }
+function takenAt(d){
+  const a=new Date(d.at);if(isNaN(a))return '';
+  const hm=pad(a.getHours())+':'+pad(a.getMinutes()),late=a.getHours()*60+a.getMinutes()-tmin(d.t);
+  const lt=late>=15?` – متأخر ${late>=60?Math.floor(late/60)+' ساعة'+(late%60?' و'+late%60+' دقيقة':''):late+' دقيقة'}`:'';
+  return `<div class="meta" style="color:var(--ok);font-weight:600">اتاخد الساعة ${f12(hm)}${lt}</div>`;
+}
 function doseRow(d){
   const m=d.m,dl=daysLeft(m);
-  return `<div class="dose ${d.taken?'taken':d.late?'late':''}">${pic(m)}<div class="tx"><span class="tag" style="background:${pcolor(m.person||'أنا')}">${esc(m.person||'أنا')}</span><b>${esc(m.name)}</b><div class="meta">${esc([m.dose,MEAL[m.meal],m.notes].filter(Boolean).join(' · '))}</div>${dl!=null&&dl<=5?`<div class="warn">قرّب يخلص – يكفي ${dl} يوم</div>`:''}</div><button class="take" data-take="${esc(m.id)}" data-t="${d.t}">${d.taken?'أخدته ✓':'أخدته'}</button></div>`;
+  return `<div class="dose ${d.taken?'taken':d.late?'late':''}">${pic(m)}<div class="tx"><span class="tag" style="background:${pcolor(m.person||'أنا')}">${esc(m.person||'أنا')}</span><b>${esc(m.name)}</b><div class="meta">${esc([m.dose,MEAL[m.meal],m.notes].filter(Boolean).join(' · '))}</div>${d.at?takenAt(d):''}${dl!=null&&dl<=5?`<div class="warn">قرّب يخلص – يكفي ${dl} يوم</div>`:''}</div><button class="take" data-take="${esc(m.id)}" data-t="${d.t}">${d.taken?'أخدته ✓':'أخدته'}</button></div>`;
 }
 
 /* ---------- form ---------- */
