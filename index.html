@@ -109,6 +109,7 @@ main{padding:16px 0 90px}
       <h2>التنبيه وقت الجرعة</h2>
       <p>طول ما التطبيق مفتوح أو شغال في الخلفية، هتطلع لك رسالة كبيرة وصوت تنبيه وإشعار أول ما ييجي ميعاد أي دوا، وفيها زرار "أخدته" و"فكّرني بعد 10 دقايق".</p>
       <button class="btn2" id="testAlarm">تفعيل الإشعارات وتجربة الصوت</button>
+      <p class="meta" id="alMsg" style="font-size:16px;color:var(--ink)"></p>
     </div>
     <div class="box">
       <h2>تنبيهات حتى والموبايل مقفول</h2>
@@ -476,7 +477,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target.dataset?.e
 
 /* ---------- alarm ---------- */
 let ac=null;
-addEventListener('pointerdown',()=>{try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}},true);
+function unlock(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume();const b=ac.createBuffer(1,1,22050),src=ac.createBufferSource();src.buffer=b;src.connect(ac.destination);src.start(0)}catch(e){}}
+['touchend','click','keydown'].forEach(t=>addEventListener(t,unlock,true));
 function beep(){
   try{if(!ac)return;const t0=ac.currentTime;for(let i=0;i<6;i++){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=i%2?880:660;o.connect(g);g.connect(ac.destination);const s=t0+i*.35;g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(.4,s+.03);g.gain.exponentialRampToValueAtTime(.0001,s+.3);o.start(s);o.stop(s+.32)}}catch(e){}
 }
@@ -495,7 +497,22 @@ function check(){
 $('aList').addEventListener('click',()=>setTimeout(()=>{const L=S.log[S.logDate]||{};if(ringing.every(d=>L[d.m.id+'|'+d.t]))$('alarm').classList.add('hide')},50));
 $('aAll').onclick=()=>{const L=S.log[S.logDate]||{};ringing.forEach(d=>{if(!L[d.m.id+'|'+d.t])setTaken(d.m,d.t,true)});$('alarm').classList.add('hide')};
 $('aSnooze').onclick=()=>{const t=Date.now()+600000;ringing.forEach(d=>{const k=d.m.id+'|'+d.t;S.snoozed[k]=t;delete S.alerted[k+S.logDate]});$('alarm').classList.add('hide')};
-$('testAlarm').onclick=async()=>{beep();try{if(window.Notification&&Notification.permission==='default')await Notification.requestPermission()}catch(e){}notify('دوائي','التنبيهات شغالة تمام')};
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+$('testAlarm').onclick=async()=>{
+  unlock();const m=$('alMsg');m.textContent='';
+  setTimeout(beep,60);
+  const lines=['لو سمعت صوت تنبيه يبقى الصوت شغال. لو ما سمعتش حاجة، علّي صوت الموبايل من الزراير اللي في جنبه وجرّب تاني.'];
+  if(isIOS&&!standalone){lines.push('الإشعارات على الآيفون ما بتشتغلش من Safari. لازم تضيف التطبيق للشاشة الرئيسية (زرار المشاركة ← إضافة إلى الشاشة الرئيسية) وتفتحه من الأيقونة، وبعدين تدوس الزرار ده تاني.')}
+  else if(!('Notification' in window)){lines.push('الجهاز ده مش بيدعم الإشعارات من التطبيق. اعتمد على الرسالة والصوت وإنت فاتحه، وعلى تصدير المواعيد للتقويم.')}
+  else{
+    let p=Notification.permission;
+    try{if(p==='default')p=await Notification.requestPermission()}catch(e){}
+    if(p==='granted'){notify('دوائي','الإشعارات شغالة تمام');lines.push('تمام، الإشعارات اتفعّلت، وهيوصلك إشعار تجربة دلوقتي.')}
+    else lines.push(isIOS?'الإشعارات مقفولة. افتح الإعدادات ← الإشعارات ← دوائي وفعّل "السماح بالإشعارات".':'الإشعارات مقفولة. فعّلها من إعدادات المتصفح للموقع ده.');
+  }
+  m.textContent=lines.join(' ');
+};
 async function notify(t,b){try{if(!window.Notification||Notification.permission!=='granted')return;const r=await navigator.serviceWorker?.getRegistration();const o={body:b,icon:'icon-192.png',badge:'icon-192.png',vibrate:[300,150,300,150,300],tag:'dawai',renotify:true,requireInteraction:true};if(r)r.showNotification(t,o);else new Notification(t,o)}catch(e){}}
 function dl(name,data,type){const u=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
 $('bkOut').onclick=()=>{dl('dawai-backup-'+today()+'.json',JSON.stringify({app:'dawai',v:1,meds:S.meds,profiles:S.profiles,log:S.log}),'application/json');$('bkMsg').textContent='اتحفظت نسخة في التنزيلات.'};
@@ -521,7 +538,7 @@ $('ics').onclick=async()=>{
   }
   L.push('END:VCALENDAR');
   const data=L.join('\r\n');
-  try{dl('mawaeed-eladwia.ics',data,'text/calendar');msg.textContent='تمام، افتح الملف من التنزيلات واختار إضافة للتقويم.'}
+  try{if(isIOS){location.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(data);msg.textContent='لو ظهر لك اختيار "إضافة الكل" (Add All) اضغط عليه. لو ما ظهرش، افتح الرابط من Safari وجرّب تاني.'}else{dl('mawaeed-eladwia.ics',data,'text/calendar');msg.textContent='تمام، افتح الملف من التنزيلات واختار إضافة للتقويم.'}}
   catch(e){msg.textContent='التحميل ما نجحش.'}
 };
 
