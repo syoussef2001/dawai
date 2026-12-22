@@ -136,6 +136,7 @@ main{padding:16px 0 90px}
     </div>
     <div class="box">
       <h2>تنبيه مهم</h2>
+      <p>التطبيق بيبعت إحصائية مجهولة (نوع الموبايل وعدد الأدوية بس، من غير أسماء) علشان نعرف عدد المستخدمين.</p>
       <p>التطبيق ده للتذكير بس. سجّل الأدوية والجرعات زي ما الدكتور كاتبها بالظبط، وأي تغيير في الجرعة يكون بعد الرجوع للدكتور أو الصيدلي.</p>
     </div>
   </section>
@@ -630,6 +631,14 @@ $('pushTest').onclick=async()=>{
   try{const r=await post('/test',{id:devId});if(!r.ok)m.textContent='الإرسال ما نجحش. دوس "تفعيل تنبيهات الخلفية" تاني.'}catch(e){m.textContent='مفيش اتصال بالسيرفر. اتأكد إن النت شغال.'}
 };
 if(pushReady&&pushOn()){saveMeta();queueSync()}
+function ping(){
+  if(!pushReady)return;
+  try{const k='dawai.ping',last=Number(localStorage.getItem(k)||0),sig=S.meds.length+'';
+    if(Date.now()-last<6*3600e3&&localStorage.getItem(k+'.m')===sig)return;
+    localStorage.setItem(k,Date.now());localStorage.setItem(k+'.m',sig)}catch(e){}
+  post('/ping',{id:devId,meds:S.meds.length,platform:isIOS?'ios':/Android/i.test(navigator.userAgent)?'android':'other',installed:standalone}).catch(()=>{});
+}
+setTimeout(ping,4000);
 addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){lastSync='';queueSync()}});
 pushUI();
 
