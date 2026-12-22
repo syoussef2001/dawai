@@ -111,9 +111,15 @@ main{padding:16px 0 90px}
       <button class="btn2" id="testAlarm">تفعيل الإشعارات وتجربة الصوت</button>
       <p class="meta" id="alMsg" style="font-size:16px;color:var(--ink)"></p>
     </div>
+    <div class="box" id="pushBox">
+      <h2>تنبيهات والتطبيق مقفول</h2>
+      <p>فعّل الخاصية دي مرة واحدة، وهيوصلك إشعار في ميعاد كل جرعة حتى لو التطبيق مقفول والشاشة مقفولة. الإشعار بيمشي على صوت الموبايل: لو صامت هيهز بس.</p>
+      <div class="acts" style="margin-top:8px"><button class="btn2" id="pushOn">تفعيل تنبيهات الخلفية</button><button class="btn3 hide" id="pushTest">ابعت إشعار تجربة</button></div>
+      <p class="meta" id="pushMsg" style="font-size:16px;color:var(--ink)"></p>
+    </div>
     <div class="box">
-      <h2>تنبيهات حتى والموبايل مقفول</h2>
-      <p>علشان المنبه يرن حتى لو الصفحة مقفولة، صدّر المواعيد لتقويم الموبايل. كل دوا هيتسجل كميعاد يومي متكرر وبتنبيه في نفس الوقت.</p>
+      <h2>تنبيه عن طريق التقويم</h2>
+      <p>طريقة إضافية: علشان المنبه يرن حتى لو الصفحة مقفولة، صدّر المواعيد لتقويم الموبايل. كل دوا هيتسجل كميعاد يومي متكرر وبتنبيه في نفس الوقت.</p>
       <ol>
         <li>اضغط الزرار اللي تحت وحمّل الملف.</li>
         <li>افتح الملف من الموبايل واختار "إضافة للتقويم" (Calendar).</li>
@@ -336,24 +342,27 @@ function activeOn(m,date){
   if(m.end&&d>m.end)return false;
   return (m.days||[0,1,2,3,4,5,6]).includes(date.getDay());
 }
+function schedFor(m,L){
+  const r=[];
+  if(m.mode==='interval'){
+    const iv=(Number(m.iv)||8)*60,n=perDay(m);let due=tmin((m.times||['07:00'])[0]);
+    for(let k=0;k<n&&due<1440;k++){
+      const key=m.id+'|#'+k,at=L[key];
+      r.push({key,min:due,at,taken:!!at,shift:k>0});
+      const a=at?new Date(at):null;
+      due=(a&&!isNaN(a)?a.getHours()*60+a.getMinutes():due)+iv;
+    }
+  }else for(const t of m.times||[]){const key=m.id+'|'+t;r.push({key,min:tmin(t),at:L[key],taken:!!L[key]})}
+  return r;
+}
 function todayDoses(){
   const now=new Date(),L=S.log[S.logDate]||{},nm=nowMin(),out=[];
   for(const m of S.meds){
     if(S.person!=='all'&&(m.person||'أنا')!==S.person)continue;
     if(!activeOn(m,now))continue;
-    if(m.mode==='interval'){
-      const iv=(Number(m.iv)||8)*60,n=perDay(m);let due=tmin((m.times||['07:00'])[0]);
-      for(let k=0;k<n&&due<1440;k++){
-        const key=m.id+'|#'+k,at=L[key],t=pad(Math.floor(due/60))+':'+pad(due%60),diff=nm-due;
-        out.push({m,t,key,taken:!!at,at,late:!at&&diff>60,due:!at&&diff>=0,shift:k>0});
-        const a=at?new Date(at):null;
-        due=(a&&!isNaN(a)?a.getHours()*60+a.getMinutes():due)+iv;
-      }
-      continue;
-    }
-    for(const t of m.times||[]){
-      const key=m.id+'|'+t,taken=!!L[key],diff=nm-tmin(t);
-      out.push({m,t,key,taken,at:L[key],late:!taken&&diff>60,due:!taken&&diff>=0});
+    for(const x of schedFor(m,L)){
+      const t=pad(Math.floor(x.min/60))+':'+pad(x.min%60),diff=nm-x.min;
+      out.push({m,t,key:x.key,taken:x.taken,at:x.at,late:!x.taken&&diff>60,due:!x.taken&&diff>=0,shift:x.shift});
     }
   }
   return out.sort((a,b)=>tmin(a.t)-tmin(b.t));
@@ -370,6 +379,7 @@ function pic(m){const u=photoUrl(m);return u?`<div class="pic" style="background
 
 /* ---------- render ---------- */
 function render(){
+  try{queueSync()}catch(e){}
   if(S.logDate!==today())subLog();
   const people=[...new Set([...S.profiles.map(p=>p.name),...S.meds.map(m=>m.person||'أنا')])];
   $('people').innerHTML=people.length>1?['all',...people].map(p=>`<button aria-pressed="${S.person===p}" data-p="${esc(p)}">${p==='all'?'الكل':esc(p)}</button>`).join(''):'';
@@ -560,6 +570,68 @@ S.meds=mergeBy(S.meds,d.meds);S.profiles=mergeBy(S.profiles,d.profiles);for(cons
 lsSave();render();$('bkMsg').textContent='تمت إضافة '+(d.meds||[]).length+' دوا للبيانات الموجودة.'}catch(x){$('bkMsg').textContent='الملف ده مش نسخة احتياطية من دوائي.'}e.target.value=''};
 setInterval(check,20000);setTimeout(check,3000);
 setInterval(render,60000);
+
+/* ---------- background push ---------- */
+const PUSH='https://dawai-push.syoussef2001.workers.dev';
+const pushReady=/^https:\/\//.test(PUSH);
+let devId='';try{devId=localStorage.getItem('dawai.dev')||'';if(!devId){devId='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,10);localStorage.setItem('dawai.dev',devId)}}catch(e){}
+const pushOn=()=>{try{return localStorage.getItem('dawai.push')==='1'}catch(e){return false}};
+const u8=b=>{const p=(b+'='.repeat((4-b.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'),r=atob(p),o=new Uint8Array(r.length);for(let i=0;i<r.length;i++)o[i]=r.charCodeAt(i);return o};
+const post=(p,o)=>fetch(PUSH+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)}).then(r=>r.json());
+function upcoming(){
+  const out=[],now=Date.now();
+  for(let i=0;i<14;i++){
+    const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+i);
+    const L=i===0?(S.log[dstr(d)]||{}):{};
+    for(const m of S.meds){
+      if(!activeOn(m,d))continue;
+      for(const x of schedFor(m,L)){
+        if(x.taken)continue;
+        const at=new Date(d);at.setMinutes(x.min);
+        if(+at<now-60000)continue;
+        out.push({at:+at,title:'ميعاد '+m.name,body:[m.person||'أنا',m.dose,MEAL[m.meal]].filter(Boolean).join(' · ')});
+      }
+    }
+  }
+  return out.sort((a,b)=>a.at-b.at).slice(0,300);
+}
+let syncT=null,lastSync='';
+function queueSync(){if(!pushReady||!pushOn())return;clearTimeout(syncT);syncT=setTimeout(doSync,1500)}
+async function doSync(){
+  const doses=upcoming(),sig=JSON.stringify(doses);
+  if(sig===lastSync)return;
+  try{await post('/sync',{id:devId,doses});lastSync=sig}catch(e){}
+}
+async function saveMeta(){try{const c=await caches.open('dawai-meta');await c.put('meta',new Response(JSON.stringify({id:devId,push:PUSH})))}catch(e){}}
+function pushUI(){
+  if(!pushReady){$('pushBox').classList.add('hide');return}
+  $('pushOn').textContent=pushOn()?'تنبيهات الخلفية شغالة ✓':'تفعيل تنبيهات الخلفية';
+  $('pushTest').classList.toggle('hide',!pushOn());
+}
+$('pushOn').onclick=async()=>{
+  const m=$('pushMsg');m.textContent='جاري التفعيل…';
+  try{
+    if(isIOS&&!standalone){m.textContent='على الآيفون لازم تفتح دوائي من الأيقونة اللي على الشاشة الرئيسية، مش من Safari، وبعدين تدوس الزرار ده.';return}
+    if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){m.textContent='الموبايل ده أو نسخة النظام اللي عليه مش بتدعم تنبيهات الخلفية. على الآيفون لازم iOS 16.4 أو أحدث.';return}
+    let p=Notification.permission;if(p==='default')p=await Notification.requestPermission();
+    if(p!=='granted'){m.textContent=isIOS?'الإشعارات مقفولة. افتح الإعدادات ← الإشعارات ← دوائي وفعّلها، وبعدين جرّب تاني.':'الإشعارات مقفولة. فعّلها من إعدادات المتصفح وجرّب تاني.';return}
+    const reg=await navigator.serviceWorker.ready;
+    const {pub}=await (await fetch(PUSH+'/vapid')).json();
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(pub)});
+    await post('/subscribe',{id:devId,sub:sub.toJSON()});
+    try{localStorage.setItem('dawai.push','1')}catch(e){}
+    await saveMeta();lastSync='';await doSync();pushUI();
+    m.textContent='تمام، تنبيهات الخلفية اشتغلت. دوس "ابعت إشعار تجربة" واقفل التطبيق علشان تتأكد.';
+  }catch(e){console.warn(e);m.textContent='التفعيل ما نجحش. اتأكد إن النت شغال وجرّب تاني.'}
+};
+$('pushTest').onclick=async()=>{
+  const m=$('pushMsg');m.textContent='جاري الإرسال… اقفل التطبيق دلوقتي واستنى الإشعار.';
+  try{const r=await post('/test',{id:devId});if(!r.ok)m.textContent='الإرسال ما نجحش. دوس "تفعيل تنبيهات الخلفية" تاني.'}catch(e){m.textContent='مفيش اتصال بالسيرفر. اتأكد إن النت شغال.'}
+};
+if(pushReady&&pushOn()){saveMeta();queueSync()}
+addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){lastSync='';queueSync()}});
+pushUI();
 
 /* ---------- calendar export ---------- */
 const icsEsc=s=>String(s||'').replace(/\\/g,'\\\\').replace(/[,;]/g,c=>'\\'+c).replace(/\n/g,'\\n');
